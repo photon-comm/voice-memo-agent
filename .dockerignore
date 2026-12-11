@@ -1,0 +1,17 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+node_modules
+dist
+data
+coverage
+test
+docs
+*.md
+icon.svg
+photon.jsonc
+biome.json
+vitest.config.ts
+.DS_Store

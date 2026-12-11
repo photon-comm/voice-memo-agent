@@ -1,0 +1,53 @@
+# Type checks, lints and tests the agent, and builds its container image.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # Tests run against the same ffmpeg build the Dockerfile ships.
+      - name: Copy ffmpeg from the image the Dockerfile pins
+        run: |
+          image="$(sed -n 's/^FROM \([^ ]*static-ffmpeg[^ ]*\) AS ffmpeg$/\1/p' Dockerfile)"
+          test -n "$image"
+          container="$(docker create "$image")"
+          mkdir -p "$RUNNER_TEMP/ffmpeg"
+          docker cp "$container:/ffmpeg" "$RUNNER_TEMP/ffmpeg/ffmpeg"
+          docker cp "$container:/ffprobe" "$RUNNER_TEMP/ffmpeg/ffprobe"
+          docker rm "$container"
+          echo "FFMPEG_PATH=$RUNNER_TEMP/ffmpeg/ffmpeg" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build --tag agent:ci .
+      - name: The image has ffmpeg with an AAC encoder
+        run: docker run --rm --entrypoint ffmpeg agent:ci -hide_banner -encoders | grep -E '^ A[^ ]* aac '
+      - name: The agent starts and stops on a configuration error
+        run: |
+          set +e
+          output="$(docker run --rm agent:ci 2>&1)"
+          status=$?
+          set -e
+          echo "$output"
+          test "$status" -eq 1
+          echo "$output" | grep -q "PHOTON_PROJECT_ID is required"

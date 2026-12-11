@@ -1,0 +1,18 @@
+# Environments and secrets
+.env
+.env.*
+!.env.example
+
+# Photon CLI link (photon link writes .photon/project.json)
+.photon/
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Local runtime state: event stream cursor and conversation history
+data/
+
+# OS and editors
+.DS_Store

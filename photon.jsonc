@@ -1,0 +1,117 @@
+{
+  "$schema": "https://photon.codes/schema/template/v1.json",
+  "specVersion": 1,
+  "compatibilityDate": "2026-10-13",
+
+  "name": "voice-memo-agent",
+  "version": "0.1.0",
+  "title": "Voice Memo Agent",
+  "description": "An iMessage agent that answers every text or voice message with a spoken voice message. Replies come from an OpenRouter model and are spoken by Fish Audio or ElevenLabs.",
+  "icon": "./icon.svg",
+  "categories": ["voice", "assistant", "text-to-speech"],
+  "author": { "name": "Vincent Ye", "url": "https://github.com/vincent-ycw" },
+  "license": "MIT",
+
+  "channels": [{ "type": "imessage", "lines": ["dedicated"], "defaultLine": "dedicated" }],
+
+  // Connects outbound to Photon's Socket.IO event stream, so no public URL is needed.
+  "delivery": { "type": "stream" },
+
+  "bindings": {
+    "PHOTON_PROJECT_ID": "photon.project.id",
+    "PHOTON_API_KEY": "photon.project.secret",
+    "PHOTON_API_URL": "photon.api.url",
+    // Empty on a dedicated line, so ALLOWED_USERS below names who may talk to the agent.
+    "PHOTON_ALLOWED_USERS": "photon.owner.phones"
+  },
+
+  "vars": {
+    "ALLOWED_USERS": {
+      "title": "Your phone number",
+      "description": "Who the agent answers: phone numbers in international format (+14155550123) or Apple ID emails, separated by commas. It ignores everyone else.",
+      "placeholder": "+14155550123"
+    },
+    "OPENROUTER_API_KEY": {
+      "type": "secret",
+      "title": "OpenRouter API key",
+      "description": "Writes the replies. OpenRouter bills you for the model the agent uses.",
+      "link": "https://openrouter.ai/settings/keys",
+      "placeholder": "sk-or-v1-…",
+      "pattern": "^sk-or-"
+    },
+    "SPEECH_PROVIDER": {
+      "type": "enum",
+      "title": "Voice provider",
+      "description": "Speaks the replies and transcribes voice messages that arrive without a transcript.",
+      "options": [{ "value": "fish", "label": "Fish Audio" }, { "value": "elevenlabs", "label": "ElevenLabs" }],
+      "default": "fish"
+    },
+    "FISH_API_KEY": {
+      "type": "secret",
+      "title": "Fish Audio API key",
+      "description": "Needed when the voice provider is Fish Audio. Fish Audio bills you for speech it generates and transcribes.",
+      "link": "https://fish.audio/app/api-keys/",
+      "required": false
+    },
+    "ELEVENLABS_API_KEY": {
+      "type": "secret",
+      "title": "ElevenLabs API key",
+      "description": "Needed when the voice provider is ElevenLabs. The key needs the Text to Speech and Speech to Text permissions.",
+      "link": "https://elevenlabs.io/app/settings/api-keys",
+      "required": false
+    },
+    "FISH_VOICE_ID": {
+      "title": "Fish Audio voice",
+      "description": "A voice model ID from the Fish Audio voice library. Empty uses Fish Audio's default voice, which Fish Audio does not name or promise to keep the same.",
+      "link": "https://fish.audio/app/discovery/",
+      "required": false,
+      "advanced": true
+    },
+    "FISH_TTS_MODEL": {
+      "type": "enum",
+      "title": "Fish Audio model",
+      "description": "s3-pro-free costs nothing on Fish Audio's free developer tier, under fair-use limits.",
+      "options": ["s3-pro", "s3-pro-free"],
+      "default": "s3-pro",
+      "advanced": true
+    },
+    "ELEVENLABS_VOICE_ID": {
+      "title": "ElevenLabs voice",
+      "description": "An ElevenLabs voice ID. The default is George, one of ElevenLabs' default voices.",
+      "default": "JBFqnCBsd6RMkjVDRZzb",
+      "advanced": true
+    },
+    "OPENROUTER_MODEL": {
+      "title": "Model",
+      "description": "The OpenRouter model that writes the replies.",
+      "default": "anthropic/claude-haiku-5.5",
+      "link": "https://openrouter.ai/models",
+      "advanced": true
+    },
+    "REPLY_MAX_CHARS": {
+      "type": "integer",
+      "title": "Longest reply (characters)",
+      "description": "Caps each reply so the voice message stays short. 400 characters is about 25 seconds of speech.",
+      "default": 400,
+      "advanced": true
+    },
+    "AGENT_INSTRUCTIONS": {
+      "title": "Extra instructions",
+      "description": "Optional instructions added to the agent's prompt, such as a persona or a topic to stick to.",
+      "required": false,
+      "advanced": true
+    }
+  },
+
+  "hosts": {
+    "railway": {
+      "build": { "type": "dockerfile", "path": "Dockerfile" },
+      // Holds the event stream cursor and recent conversation turns.
+      "volumes": [{ "mountPath": "/data", "sizeMB": 512 }],
+      // A second replica on the same project would answer every message twice.
+      "replicas": 1,
+      "restartPolicy": "on-failure"
+    }
+  },
+  "selfRun": { "guide": "./docs/run-it-yourself.md", "envFile": ".env" }
+}
